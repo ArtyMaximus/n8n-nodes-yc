@@ -3,8 +3,6 @@ import type { BaseChatModel } from '@langchain/core/language_models/chat_models'
 import type { BaseLLM } from '@langchain/core/language_models/llms';
 import type { BaseMessage } from '@langchain/core/messages';
 import type { Tool } from '@langchain/core/tools';
-import { Toolkit } from 'langchain/agents';
-import type { BaseChatMemory } from 'langchain/memory';
 import { NodeConnectionTypes, NodeOperationError, jsonStringify } from 'n8n-workflow';
 import type {
 	AiEvent,
@@ -15,6 +13,14 @@ import type {
 } from 'n8n-workflow';
 
 import { N8nTool } from './N8nTool';
+
+interface ToolkitLike {
+	getTools(): Tool[];
+}
+
+function isToolkitLike(obj: unknown): obj is ToolkitLike {
+	return hasMethods<ToolkitLike>(obj, 'getTools');
+}
 
 function hasMethods<T>(obj: unknown, ...methodNames: Array<string | symbol>): obj is T {
 	return methodNames.every(
@@ -54,7 +60,7 @@ export function getMetadataFiltersValues(
 }
 
 export function isBaseChatMemory(obj: unknown) {
-	return hasMethods<BaseChatMemory>(obj, 'loadMemoryVariables', 'saveContext');
+	return hasMethods(obj, 'loadMemoryVariables', 'saveContext');
 }
 
 export function isBaseChatMessageHistory(obj: unknown) {
@@ -205,11 +211,11 @@ export const getConnectedTools = async (
 	escapeCurlyBrackets: boolean = false,
 ) => {
 	const connectedTools = (
-		((await ctx.getInputConnectionData(NodeConnectionTypes.AiTool, 0)) as Array<Toolkit | Tool>) ??
+		((await ctx.getInputConnectionData(NodeConnectionTypes.AiTool, 0)) as Array<Tool | ToolkitLike>) ??
 		[]
 	).flatMap((toolOrToolkit) => {
-		if (toolOrToolkit instanceof Toolkit) {
-			return toolOrToolkit.getTools() as Tool[];
+		if (isToolkitLike(toolOrToolkit)) {
+			return toolOrToolkit.getTools();
 		}
 
 		return toolOrToolkit;

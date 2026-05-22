@@ -1,6 +1,6 @@
 {
-  "name": "@nikolaymatrosov/n8n-nodes-yc",
-  "version": "0.13.2",
+  "name": "@artymaximus/n8n-nodes-yc",
+  "version": "0.13.3",
   "description": "n8n nodes for Yandex Cloud services",
   "keywords": [
     "n8n-community-node-package"
@@ -13,7 +13,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/nikolaymatrosov/n8n-nodes-yc.git"
+    "url": "https://github.com/ArtyMaximus/n8n-nodes-yc.git"
   },
   "engines": {
     "node": ">=22.15.0"
@@ -101,7 +101,6 @@
     "@aws-sdk/s3-request-presigner": "^3.934.0",
     "@aws-sdk/types": "^3.930.0",
     "@grpc/grpc-js": "1.14.1",
-    "@langchain/community": "^0.3.50",
     "@langchain/core": "^0.3.33",
     "@langchain/openai": "^0.6.16",
     "@n8n/json-schema-to-zod": "^1.5.0",
@@ -110,7 +109,6 @@
     "@ydbjs/query": "^6.0.7",
     "@ydbjs/value": "^6.0.5",
     "generate-schema": "^2.6.0",
-    "langchain": "0.3.33",
     "lodash": "^4.17.21",
     "nice-grpc": "^2.1.14",
     "openai": "^4.76.1",
