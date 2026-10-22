@@ -137,13 +137,19 @@ export function createResourceLoader<TClient, TCredentials, TResource>(
 }
 
 /**
- * Default credential parser for AWS SDK-compatible services (Static API credentials)
+ * Default credential parser for static access keys.
+ * s3Endpoint and s3Region are optional and used only by Object Storage.
  */
-export function parseStaticApiCredentials(
-	credentials: ICredentialDataDecryptedObject,
-): { accessKeyId: string; secretAccessKey: string } {
+export function parseStaticApiCredentials(credentials: ICredentialDataDecryptedObject): {
+	accessKeyId: string;
+	secretAccessKey: string;
+	endpoint?: string;
+	region?: string;
+} {
 	return {
 		accessKeyId: credentials.accessKeyId as string,
 		secretAccessKey: credentials.secretAccessKey as string,
+		endpoint: (credentials.s3Endpoint as string) || undefined,
+		region: (credentials.s3Region as string) || undefined,
 	};
 }

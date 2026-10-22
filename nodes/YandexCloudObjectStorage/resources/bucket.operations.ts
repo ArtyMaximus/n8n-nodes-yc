@@ -11,6 +11,7 @@ import {
 	PutBucketVersioningCommand,
 } from '@aws-sdk/client-s3';
 
+import { isAmazonS3Endpoint } from '../GenericFunctions';
 import type { IOperationContext, OperationResult } from '../types';
 import { BUCKET_OPERATIONS, PARAMS } from '../types';
 
@@ -21,19 +22,19 @@ export async function executeBucketOperation(
 	context: IOperationContext,
 	operation: string,
 ): Promise<OperationResult> {
-	const { executeFunctions, client, itemIndex } = context;
+	const { executeFunctions, client, itemIndex, endpoint, region } = context;
 
 	switch (operation) {
 		case BUCKET_OPERATIONS.LIST:
 			return await listBuckets(executeFunctions, client);
 		case BUCKET_OPERATIONS.CREATE:
-			return await createBucket(executeFunctions, client, itemIndex);
+			return await createBucket(executeFunctions, client, itemIndex, endpoint, region);
 		case BUCKET_OPERATIONS.DELETE:
 			return await deleteBucket(executeFunctions, client, itemIndex);
 		case BUCKET_OPERATIONS.GET:
 			return await getBucket(executeFunctions, client, itemIndex);
 		case BUCKET_OPERATIONS.SET_ACL:
-			return await setBucketAcl(executeFunctions, client, itemIndex);
+			return await setBucketAcl(executeFunctions, client, itemIndex, endpoint);
 		case BUCKET_OPERATIONS.SET_VERSIONING:
 			return await setBucketVersioning(executeFunctions, client, itemIndex);
 		default:
@@ -78,6 +79,8 @@ async function createBucket(
 	executeFunctions: IExecuteFunctions,
 	client: S3Client,
 	i: number,
+	endpoint?: string,
+	region?: string,
 ): Promise<INodeExecutionData> {
 	const bucketName = executeFunctions.getNodeParameter(PARAMS.BUCKET_NAME, i) as string;
 	const additionalFields = executeFunctions.getNodeParameter(PARAMS.ADDITIONAL_FIELDS, i) as {
@@ -88,8 +91,13 @@ async function createBucket(
 		Bucket: bucketName,
 	};
 
-	if (additionalFields.acl) {
+	if (additionalFields.acl && !isAmazonS3Endpoint(endpoint)) {
 		params.ACL = additionalFields.acl;
+	}
+
+	// Every Amazon region except us-east-1 requires LocationConstraint.
+	if (isAmazonS3Endpoint(endpoint) && region && region !== 'us-east-1') {
+		params.CreateBucketConfiguration = { LocationConstraint: region };
 	}
 
 	await client.send(new CreateBucketCommand(params));
@@ -170,11 +178,19 @@ async function setBucketAcl(
 	executeFunctions: IExecuteFunctions,
 	client: S3Client,
 	i: number,
+	endpoint?: string,
 ): Promise<INodeExecutionData> {
 	const bucketName = executeFunctions.getNodeParameter(PARAMS.BUCKET_NAME, i, '', {
 		extractValue: true,
 	}) as string;
 	const acl = executeFunctions.getNodeParameter(PARAMS.ACL, i) as string;
+
+	if (isAmazonS3Endpoint(endpoint)) {
+		throw new NodeOperationError(
+			executeFunctions.getNode(),
+			'Amazon S3 with Bucket owner enforced does not accept ACL. Skip Set ACL for this credential.',
+		);
+	}
 
 	await client.send(
 		new PutBucketAclCommand({

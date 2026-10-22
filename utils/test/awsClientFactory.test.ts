@@ -44,6 +44,19 @@ describe('awsClientFactory', () => {
 			expect(credentials.accessKeyId).toBe('test-access-key');
 			expect(credentials.secretAccessKey).toBe('test-secret-key');
 		});
+
+		it('should use an Amazon endpoint and region when they are set', async () => {
+			const client = createS3Client({
+				...mockCredentials,
+				endpoint: 's3.eu-west-1.amazonaws.com',
+				region: 'eu-west-1',
+			});
+			const endpoint = await client.config.endpoint?.();
+			const region = await client.config.region();
+
+			expect(endpoint?.hostname).toBe('s3.eu-west-1.amazonaws.com');
+			expect(region).toBe('eu-west-1');
+		});
 	});
 
 	describe('createKinesisClient', () => {

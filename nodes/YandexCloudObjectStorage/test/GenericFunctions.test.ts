@@ -182,6 +182,11 @@ describe('GenericFunctions', () => {
 			const url = getObjectUrl('bucket', 'a/b/c/d/e/file.txt');
 			expect(url).toBe('https://storage.yandexcloud.net/bucket/a/b/c/d/e/file.txt');
 		});
+
+		it('should use the configured Amazon endpoint', () => {
+			const url = getObjectUrl('ai-automation-center', 'file.txt', 'https://s3.eu-west-1.amazonaws.com');
+			expect(url).toBe('https://s3.eu-west-1.amazonaws.com/ai-automation-center/file.txt');
+		});
 	});
 });
 

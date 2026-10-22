@@ -230,7 +230,8 @@ export const objectProperties: INodeProperties[] = [
 					{ name: 'Authenticated Read', value: 'authenticated-read' },
 				],
 				default: 'private',
-				description: 'Access control list for the object',
+				description:
+					'Access control list for the object. Ignored on Amazon S3: buckets with Bucket owner enforced reject ACL headers.',
 			},
 			{
 				displayName: 'Content Type',
@@ -250,7 +251,8 @@ export const objectProperties: INodeProperties[] = [
 					{ name: 'Ice', value: 'ICE' },
 				],
 				default: 'STANDARD',
-				description: 'Storage class for the object',
+				description:
+					'Storage class. Cold and Ice are Yandex-only and are not sent to Amazon S3.',
 			},
 			{
 				displayName: 'Metadata',

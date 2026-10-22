@@ -11,36 +11,96 @@ export interface IAwsCredentials {
 }
 
 /**
- * Common configuration for all Yandex Cloud AWS SDK-compatible services
+ * Static-key credentials plus optional S3 endpoint.
+ * Empty endpoint and region keep the Yandex Object Storage defaults.
+ * Data Streams, Message Queue and Postbox ignore endpoint and region.
+ */
+export interface IS3Credentials extends IAwsCredentials {
+	endpoint?: string;
+	region?: string;
+}
+
+/** Default Object Storage endpoint when the credential leaves it empty. */
+export const YANDEX_S3_ENDPOINT = 'https://storage.yandexcloud.net';
+
+/** Default Object Storage region when the credential leaves it empty. */
+export const YANDEX_S3_REGION = 'ru-central1';
+
+/**
+ * Common configuration for Yandex Cloud AWS SDK-compatible services
+ * that are not Object Storage (Data Streams, Message Queue, Postbox).
  */
 const COMMON_AWS_CONFIG = {
-	region: 'ru-central1',
+	region: YANDEX_S3_REGION,
 } as const;
 
 /**
- * Creates and configures an S3 client for Yandex Object Storage.
- *
- * @param credentials - AWS-compatible credentials (access key and secret)
- * @returns Configured S3Client instance
- *
- * @example
- * ```typescript
- * const client = createS3Client({
- *   accessKeyId: 'YOUR_KEY',
- *   secretAccessKey: 'YOUR_SECRET'
- * });
- * const response = await client.send(new ListBucketsCommand({}));
- * ```
+ * Empty endpoint stays on Yandex. A host without a scheme gets https://.
  */
-export function createS3Client(credentials: IAwsCredentials): S3Client {
+export function resolveS3Endpoint(endpoint?: string): string {
+	const value = (endpoint ?? '').trim();
+	if (!value) {
+		return YANDEX_S3_ENDPOINT;
+	}
+
+	const withScheme = /^https?:\/\//i.test(value) ? value : `https://${value}`;
+	return withScheme.replace(/\/+$/, '');
+}
+
+/**
+ * Empty region stays on Yandex (ru-central1).
+ */
+export function resolveS3Region(region?: string): string {
+	const value = (region ?? '').trim();
+	return value || YANDEX_S3_REGION;
+}
+
+/**
+ * Amazon S3 buckets with Object Ownership "Bucket owner enforced"
+ * reject any ACL header. Yandex Object Storage still accepts ACL.
+ */
+export function isAmazonS3Endpoint(endpoint?: string): boolean {
+	try {
+		return new URL(resolveS3Endpoint(endpoint)).hostname.toLowerCase().endsWith('amazonaws.com');
+	} catch {
+		return false;
+	}
+}
+
+const YANDEX_ONLY_STORAGE_CLASSES = new Set(['COLD', 'ICE']);
+
+/**
+ * Cold and Ice exist only in Yandex Object Storage.
+ * On Amazon those values are dropped so the upload uses the bucket default.
+ */
+export function storageClassForEndpoint(
+	storageClass: string | undefined,
+	endpoint?: string,
+): string | undefined {
+	if (!storageClass) {
+		return undefined;
+	}
+
+	if (isAmazonS3Endpoint(endpoint) && YANDEX_ONLY_STORAGE_CLASSES.has(storageClass)) {
+		return undefined;
+	}
+
+	return storageClass;
+}
+
+/**
+ * Creates an S3 client for Yandex Object Storage or Amazon S3.
+ * Missing endpoint and region resolve to storage.yandexcloud.net / ru-central1.
+ */
+export function createS3Client(credentials: IS3Credentials): S3Client {
 	return new S3Client({
-		...COMMON_AWS_CONFIG,
-		endpoint: 'https://storage.yandexcloud.net',
+		region: resolveS3Region(credentials.region),
+		endpoint: resolveS3Endpoint(credentials.endpoint),
 		credentials: {
 			accessKeyId: credentials.accessKeyId,
 			secretAccessKey: credentials.secretAccessKey,
 		},
-		forcePathStyle: false, // Use virtual-hosted-style URLs
+		forcePathStyle: false,
 	});
 }
 

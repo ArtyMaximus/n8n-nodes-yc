@@ -13,7 +13,12 @@ import {
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { Readable } from 'stream';
 
-import { getObjectUrl, streamToBuffer } from '../GenericFunctions';
+import {
+	getObjectUrl,
+	isAmazonS3Endpoint,
+	storageClassForEndpoint,
+	streamToBuffer,
+} from '../GenericFunctions';
 import type { IOperationContext, OperationResult } from '../types';
 import { OBJECT_OPERATIONS, PARAMS } from '../types';
 
@@ -24,11 +29,11 @@ export async function executeObjectOperation(
 	context: IOperationContext,
 	operation: string,
 ): Promise<OperationResult> {
-	const { executeFunctions, client, itemIndex } = context;
+	const { executeFunctions, client, itemIndex, endpoint } = context;
 
 	switch (operation) {
 		case OBJECT_OPERATIONS.UPLOAD:
-			return await uploadObject(executeFunctions, client, itemIndex);
+			return await uploadObject(executeFunctions, client, itemIndex, endpoint);
 		case OBJECT_OPERATIONS.DOWNLOAD:
 			return await downloadObject(executeFunctions, client, itemIndex);
 		case OBJECT_OPERATIONS.DELETE:
@@ -38,11 +43,11 @@ export async function executeObjectOperation(
 		case OBJECT_OPERATIONS.GET:
 			return await getObjectMetadata(executeFunctions, client, itemIndex);
 		case OBJECT_OPERATIONS.COPY:
-			return await copyObject(executeFunctions, client, itemIndex);
+			return await copyObject(executeFunctions, client, itemIndex, endpoint);
 		case OBJECT_OPERATIONS.MOVE:
-			return await moveObject(executeFunctions, client, itemIndex);
+			return await moveObject(executeFunctions, client, itemIndex, endpoint);
 		case OBJECT_OPERATIONS.SET_ACL:
-			return await setObjectAcl(executeFunctions, client, itemIndex);
+			return await setObjectAcl(executeFunctions, client, itemIndex, endpoint);
 		case OBJECT_OPERATIONS.GET_PRESIGNED_URL:
 			return await getPresignedUrl(executeFunctions, client, itemIndex);
 		default:
@@ -60,6 +65,7 @@ async function uploadObject(
 	executeFunctions: IExecuteFunctions,
 	client: S3Client,
 	i: number,
+	endpoint?: string,
 ): Promise<INodeExecutionData> {
 	const bucketName = executeFunctions.getNodeParameter(PARAMS.BUCKET_NAME, i, '', {
 		extractValue: true,
@@ -123,12 +129,14 @@ async function uploadObject(
 		params.ContentType = contentType;
 	}
 
-	if (additionalFields.acl) {
+	// Amazon buckets with Bucket owner enforced reject every ACL header, including private.
+	if (additionalFields.acl && !isAmazonS3Endpoint(endpoint)) {
 		params.ACL = additionalFields.acl;
 	}
 
-	if (additionalFields.storageClass) {
-		params.StorageClass = additionalFields.storageClass;
+	const storageClass = storageClassForEndpoint(additionalFields.storageClass, endpoint);
+	if (storageClass) {
+		params.StorageClass = storageClass;
 	}
 
 	if (additionalFields.metadata?.metadataItem) {
@@ -148,7 +156,7 @@ async function uploadObject(
 			success: true,
 			bucket: bucketName,
 			key: objectKey,
-			objectUrl: getObjectUrl(bucketName, objectKey),
+			objectUrl: getObjectUrl(bucketName, objectKey, endpoint),
 			etag: response.ETag,
 			versionId: response.VersionId,
 		},
@@ -325,6 +333,7 @@ async function copyObject(
 	executeFunctions: IExecuteFunctions,
 	client: S3Client,
 	i: number,
+	endpoint?: string,
 ): Promise<INodeExecutionData> {
 	const sourceBucket = executeFunctions.getNodeParameter(PARAMS.SOURCE_BUCKET, i, '', {
 		extractValue: true,
@@ -355,7 +364,7 @@ async function copyObject(
 			sourceKey: sourceObjectKey,
 			destinationBucket,
 			destinationKey: destinationObjectKey,
-			objectUrl: getObjectUrl(destinationBucket, destinationObjectKey),
+			objectUrl: getObjectUrl(destinationBucket, destinationObjectKey, endpoint),
 			etag: response.CopyObjectResult?.ETag,
 			lastModified: response.CopyObjectResult?.LastModified,
 		},
@@ -370,6 +379,7 @@ async function moveObject(
 	executeFunctions: IExecuteFunctions,
 	client: S3Client,
 	i: number,
+	endpoint?: string,
 ): Promise<INodeExecutionData> {
 	const sourceBucket = executeFunctions.getNodeParameter(PARAMS.SOURCE_BUCKET, i, '', {
 		extractValue: true,
@@ -409,7 +419,7 @@ async function moveObject(
 			sourceKey: sourceObjectKey,
 			destinationBucket,
 			destinationKey: destinationObjectKey,
-			objectUrl: getObjectUrl(destinationBucket, destinationObjectKey),
+			objectUrl: getObjectUrl(destinationBucket, destinationObjectKey, endpoint),
 			etag: copyResponse.CopyObjectResult?.ETag,
 			lastModified: copyResponse.CopyObjectResult?.LastModified,
 		},
@@ -424,12 +434,20 @@ async function setObjectAcl(
 	executeFunctions: IExecuteFunctions,
 	client: S3Client,
 	i: number,
+	endpoint?: string,
 ): Promise<INodeExecutionData> {
 	const bucketName = executeFunctions.getNodeParameter(PARAMS.BUCKET_NAME, i, '', {
 		extractValue: true,
 	}) as string;
 	const objectKey = executeFunctions.getNodeParameter(PARAMS.OBJECT_KEY, i) as string;
 	const acl = executeFunctions.getNodeParameter(PARAMS.ACL, i) as string;
+
+	if (isAmazonS3Endpoint(endpoint)) {
+		throw new NodeOperationError(
+			executeFunctions.getNode(),
+			'Amazon S3 with Bucket owner enforced does not accept ACL. Skip Set ACL for this credential.',
+		);
+	}
 
 	await client.send(
 		new PutObjectAclCommand({

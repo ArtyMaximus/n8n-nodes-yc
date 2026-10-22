@@ -1,4 +1,4 @@
-import { S3Client } from '@aws-sdk/client-s3';
+import { PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { YandexCloudObjectStorage } from '../YandexCloudObjectStorage.node';
 import type { IExecuteFunctions, ILoadOptionsFunctions } from 'n8n-workflow';
 import { Readable } from 'stream';
@@ -50,7 +50,7 @@ describe('YandexCloudObjectStorage Node', () => {
 
 	describe('Node Definition', () => {
 		it('should have correct basic properties', () => {
-			expect(node.description.displayName).toBe('Yandex Object Storage');
+			expect(node.description.displayName).toBe('Object Storage (S3)');
 			expect(node.description.name).toBe('yandexCloudObjectStorage');
 			expect(node.description.group).toContain('transform');
 			expect(node.description.version).toBe(1);
@@ -489,6 +489,51 @@ describe('YandexCloudObjectStorage Node', () => {
 
 					expect(result[0][0].json.success).toBe(true);
 					expect(mockSend).toHaveBeenCalled();
+				});
+
+				it('should omit ACL and Yandex storage class on Amazon', async () => {
+					(mockExecuteFunctions.getCredentials as jest.Mock).mockResolvedValue({
+						accessKeyId: 'test-key',
+						secretAccessKey: 'test-secret',
+						s3Endpoint: 'https://s3.eu-west-1.amazonaws.com',
+						s3Region: 'eu-west-1',
+					});
+					(mockExecuteFunctions.getNodeParameter as jest.Mock).mockImplementation(
+						(paramName: string, _index: number, _defaultValue?: any, options?: any) => {
+							if (options?.extractValue) {
+								return 'test-bucket';
+							}
+							const params: Record<string, any> = {
+								resource: 'object',
+								operation: 'upload',
+								bucketName: { mode: 'list', value: 'test-bucket' },
+								objectKey: 'test-file.txt',
+								inputDataType: 'binary',
+								binaryProperty: 'data',
+								additionalFields: {
+									acl: 'private',
+									storageClass: 'COLD',
+								},
+							};
+							return params[paramName];
+						},
+					);
+
+					mockSend.mockResolvedValue({
+						ETag: '"etag-123"',
+					});
+
+					const result = await node.execute.call(mockExecuteFunctions as IExecuteFunctions);
+
+					expect(result[0][0].json.objectUrl).toBe(
+						'https://s3.eu-west-1.amazonaws.com/test-bucket/test-file.txt',
+					);
+					expect(PutObjectCommand).toHaveBeenCalledWith(
+						expect.not.objectContaining({
+							ACL: expect.anything(),
+							StorageClass: expect.anything(),
+						}),
+					);
 				});
 
 				it('should upload with storage class', async () => {

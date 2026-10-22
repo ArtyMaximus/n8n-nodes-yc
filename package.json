@@ -1,6 +1,6 @@
 {
   "name": "@artymaximus/n8n-nodes-yc",
-  "version": "0.13.3",
+  "version": "0.13.4",
   "description": "n8n nodes for Yandex Cloud services",
   "keywords": [
     "n8n-community-node-package"

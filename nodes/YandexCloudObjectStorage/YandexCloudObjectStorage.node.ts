@@ -5,7 +5,14 @@ import type {
 	INodeTypeDescription,
 } from 'n8n-workflow';
 
-import { createS3Client, loadBuckets, loadObjects } from './GenericFunctions';
+import {
+	createS3Client,
+	loadBuckets,
+	loadObjects,
+	parseStaticApiCredentials,
+	resolveS3Endpoint,
+	resolveS3Region,
+} from './GenericFunctions';
 import {
 	bucketProperties,
 	executeBucketOperation,
@@ -16,15 +23,15 @@ import { RESOURCES } from './types';
 
 export class YandexCloudObjectStorage implements INodeType {
 	description: INodeTypeDescription = {
-		displayName: 'Yandex Object Storage',
+		displayName: 'Object Storage (S3)',
 		name: 'yandexCloudObjectStorage',
 		icon: 'file:ObjectStorage.svg',
 		group: ['transform'],
 		version: 1,
 		subtitle: '={{$parameter["operation"] + ": " + $parameter["resource"]}}',
-		description: 'Interact with Yandex Object Storage (S3-compatible)',
+		description: 'Yandex Object Storage and Amazon S3',
 		defaults: {
-			name: 'Yandex Object Storage',
+			name: 'Object Storage',
 		},
 		inputs: ['main'],
 		outputs: ['main'],
@@ -75,14 +82,13 @@ export class YandexCloudObjectStorage implements INodeType {
 		const resource = this.getNodeParameter('resource', 0) as string;
 		const operation = this.getNodeParameter('operation', 0) as string;
 
-		// Get credentials
-		const credentials = await this.getCredentials('yandexCloudStaticApi');
-
-		// Create S3 client
-		const client = createS3Client({
-			accessKeyId: credentials.accessKeyId as string,
-			secretAccessKey: credentials.secretAccessKey as string,
-		});
+		const credentials = parseStaticApiCredentials(
+			await this.getCredentials('yandexCloudStaticApi'),
+		);
+		const endpoint = resolveS3Endpoint(credentials.endpoint);
+		const region = resolveS3Region(credentials.region);
+		const client = createS3Client(credentials);
+		const contextBase = { executeFunctions: this, client, endpoint, region };
 
 		// =====================================
 		// Bucket Operations
@@ -92,7 +98,7 @@ export class YandexCloudObjectStorage implements INodeType {
 			if (operation === 'list') {
 				try {
 					const results = await executeBucketOperation(
-						{ executeFunctions: this, client, itemIndex: 0 },
+						{ ...contextBase, itemIndex: 0 },
 						operation,
 					);
 					return [results as INodeExecutionData[]];
@@ -105,7 +111,7 @@ export class YandexCloudObjectStorage implements INodeType {
 			for (let i = 0; i < items.length; i++) {
 				try {
 					const result = await executeBucketOperation(
-						{ executeFunctions: this, client, itemIndex: i },
+						{ ...contextBase, itemIndex: i },
 						operation,
 					);
 					returnData.push(result as INodeExecutionData);
@@ -132,7 +138,7 @@ export class YandexCloudObjectStorage implements INodeType {
 			for (let i = 0; i < items.length; i++) {
 				try {
 					const result = await executeObjectOperation(
-						{ executeFunctions: this, client, itemIndex: i },
+						{ ...contextBase, itemIndex: i },
 						operation,
 					);
 

@@ -8,6 +8,10 @@ export interface IOperationContext {
 	executeFunctions: IExecuteFunctions;
 	client: S3Client;
 	itemIndex: number;
+	/** Resolved S3 endpoint. Empty in older callers means Yandex Object Storage. */
+	endpoint?: string;
+	/** Resolved S3 region. Empty in older callers means ru-central1. */
+	region?: string;
 }
 
 /**

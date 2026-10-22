@@ -71,9 +71,9 @@ Integration package for working with Yandex Cloud services in n8n.
 
 ---
 
-## Yandex Object Storage
+## Object Storage (S3)
 
-**Node for comprehensive management of Yandex Cloud object storage, compatible with Amazon S3 API.** Provides an exhaustive set of operations for working with both buckets (containers) and objects (files), using AWS SDK to ensure maximum compatibility and reliability.
+**One node for Yandex Object Storage and Amazon S3.** The node type id stays `yandexCloudObjectStorage`. Endpoint and region come from the static-key credential: leave them empty for Yandex (`https://storage.yandexcloud.net`, `ru-central1`). Amazon example: `https://s3.eu-west-1.amazonaws.com` and `eu-west-1`. ACL headers and Yandex storage classes Cold/Ice are not sent to Amazon.
 
 | Parameter | Type | Resources | Operations |
 |----------|-----|---------|----------|
@@ -101,7 +101,7 @@ Integration package for working with Yandex Cloud services in n8n.
 - **Set ACL** - configure access rights at object level
 - **Get Presigned URL** - generate temporary signed URLs for secure access
 
-**Authentication:** Uses static access keys (access key ID and secret access key) via `yandexCloudStaticApi` credentials. Supports resource locator for convenient bucket selection from list or manual name entry. The node is ideal for backup, user file storage, CDN integrations, and organizing data lakes in the cloud.
+**Authentication:** Static access keys via `yandexCloudStaticApi`. Optional S3 Endpoint and S3 Region on that credential apply only to this node. Data Streams, Message Queue and Postbox keep their own Yandex endpoints. Presigned URLs are signed with the same client, so they follow the configured endpoint.
 
 ---
 
@@ -1247,7 +1247,9 @@ The package uses four types of credentials:
 
 - Access Key ID
 - Secret Access Key
-- Used for S3-compatible services (Object Storage, Data Streams, Message Queue, Postbox)
+- S3 Endpoint (optional, Object Storage only; empty means `https://storage.yandexcloud.net`)
+- S3 Region (optional, Object Storage only; empty means `ru-central1`)
+- Used for Object Storage (Yandex or Amazon), Data Streams, Message Queue and Postbox. The last three ignore the S3 fields.
 
 ### yandexCloudAuthorizedApi
 

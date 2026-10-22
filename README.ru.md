@@ -68,9 +68,9 @@
 
 ---
 
-## Yandex Object Storage
+## Object Storage (S3)
 
-**Нода для полноценного управления объектным хранилищем Yandex Cloud, совместимым с Amazon S3 API.** Предоставляет исчерпывающий набор операций для работы как с bucket'ами (контейнерами), так и с объектами (файлами), используя AWS SDK для обеспечения максимальной совместимости и надежности.
+**Одна нода на Yandex Object Storage и Amazon S3.** Тип ноды остаётся `yandexCloudObjectStorage`. Endpoint и region берутся из статического ключа: пустые поля — это Яндекс (`https://storage.yandexcloud.net`, `ru-central1`). Пример Amazon: `https://s3.eu-west-1.amazonaws.com` и `eu-west-1`. ACL и классы хранения Cold/Ice на Amazon не отправляются.
 
 | Параметр | Тип | Ресурсы | Операции |
 |----------|-----|---------|----------|
@@ -98,7 +98,7 @@
 - **Set ACL** - настройка прав доступа на уровне объекта
 - **Get Presigned URL** - генерация временных подписанных URL для безопасного доступа
 
-**Аутентификация:** Использует статические ключи доступа (access key ID и secret access key) через credentials `yandexCloudStaticApi`. Поддерживает resource locator для удобного выбора bucket'ов из списка или ввода имени вручную. Нода идеально подходит для резервного копирования, хранения файлов пользователей, CDN-интеграций и организации data lake в облаке.
+**Аутентификация:** Статические ключи через `yandexCloudStaticApi`. Поля S3 Endpoint и S3 Region в этом креде читает только Object Storage. Data Streams, Message Queue и Postbox остаются на своих яндексовых endpoint. Presigned URL подписывается тем же клиентом и уходит на выбранный endpoint.
 
 ---
 
@@ -1241,7 +1241,9 @@ OCR поддерживает более 50 языков, организован�
 
 - Access Key ID
 - Secret Access Key
-- Используется для S3-совместимых сервисов (Object Storage, Data Streams, Message Queue, Postbox)
+- S3 Endpoint (необязательно, только Object Storage; пусто = `https://storage.yandexcloud.net`)
+- S3 Region (необязательно, только Object Storage; пусто = `ru-central1`)
+- Object Storage (Яндекс или Amazon), Data Streams, Message Queue и Postbox. Последние три поля S3 игнорируют.
 
 ### yandexCloudAuthorizedApi
 

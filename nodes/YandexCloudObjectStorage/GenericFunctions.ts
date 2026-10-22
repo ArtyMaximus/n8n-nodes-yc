@@ -1,10 +1,26 @@
 import { ListBucketsCommand, ListObjectsV2Command } from '@aws-sdk/client-s3';
 import { Readable } from 'stream';
-import { createS3Client } from '@utils/awsClientFactory';
+import {
+	createS3Client,
+	isAmazonS3Endpoint,
+	resolveS3Endpoint,
+	resolveS3Region,
+	storageClassForEndpoint,
+	YANDEX_S3_ENDPOINT,
+	YANDEX_S3_REGION,
+} from '@utils/awsClientFactory';
 import { createResourceLoader, parseStaticApiCredentials } from '@utils/resourceLocator';
 
-// Re-export for backward compatibility
-export { createS3Client };
+export {
+	createS3Client,
+	isAmazonS3Endpoint,
+	parseStaticApiCredentials,
+	resolveS3Endpoint,
+	resolveS3Region,
+	storageClassForEndpoint,
+	YANDEX_S3_ENDPOINT,
+	YANDEX_S3_REGION,
+};
 
 /**
  * Converts a stream to a buffer
@@ -38,10 +54,11 @@ export const loadBuckets = createResourceLoader({
 });
 
 /**
- * Constructs the full object URL for Yandex Object Storage
+ * Path-style object URL. Empty endpoint stays on Yandex Object Storage.
+ * Presigned URLs are signed by the S3 client and follow its endpoint on their own.
  */
-export function getObjectUrl(bucketName: string, objectKey: string): string {
-	return `https://storage.yandexcloud.net/${bucketName}/${objectKey}`;
+export function getObjectUrl(bucketName: string, objectKey: string, endpoint?: string): string {
+	return `${resolveS3Endpoint(endpoint)}/${bucketName}/${objectKey}`;
 }
 
 /**

@@ -15,6 +15,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Removed
 
+## [0.13.4] - 2026-10-22
+
+### Added
+
+### Changed
+
+- **Object Storage**: one node for Yandex Object Storage and Amazon S3. Empty S3 endpoint and region keep Yandex (`https://storage.yandexcloud.net`, `ru-central1`). ACL headers and Yandex storage classes Cold/Ice are not sent to Amazon.
+
+### Fixed
+
+### Removed
+
 ## [0.13.0] - 2026-02-19
 
 ### Added
