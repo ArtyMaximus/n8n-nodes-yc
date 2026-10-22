@@ -5,7 +5,7 @@ export class YandexCloudStaticApi implements ICredentialType {
 
 	icon = `file:IAM.svg` as Icon;
 
-	displayName = 'Static Access Key (S3 / Yandex Cloud)';
+	displayName = 'Static Access Key (S3 / Yandex Cloud) API';
 
 	documentationUrl = 'https://yandex.cloud/ru/docs/iam/concepts/authorization/access-key';
 
